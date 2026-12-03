@@ -3,8 +3,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from train.src.models.feed_forward import FeedForward
-from train.src.models.attention import MultiHeadAttention
+from src.models.feed_forward import FeedForward
+from src.models.attention import MultiHeadAttention
 
 class TransformerBlock(nn.Module):
     def __init__(self,d_model:int,hidden_model:int,num_heads:int):

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-from train.src.models.transformer_block import TransformerBlock
+from src.models.transformer_block import TransformerBlock
 
 
 class Transformer(nn.Module):
