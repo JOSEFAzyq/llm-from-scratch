@@ -12,6 +12,11 @@ vendor/
 .env
 .DS_Store
 .idea/
+.openidea/
+
+# Python
+__pycache__/
+*.py[cod]
 
 data/
 checkpoints/

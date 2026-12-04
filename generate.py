@@ -1,16 +1,17 @@
 """gernerate module."""
 import torch
+import config
 from transformers import AutoTokenizer
 
 from src.models.gpt import GPT
 
 def generate(
-    model:torch.nn.Module,
+    model,
     tokenizer,
     prompt:str,
+    device,
     max_new_tokens:int = 100,
     temperature:float = 0.8,
-    device:str = "cuda"
 ):
     if temperature <=0:
         raise ValueError("temperature必须大于0")
@@ -69,48 +70,36 @@ def generate(
         
 def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
     print(f"device:{device}")
 
     # 加载checkpoint
     checkpoint = torch.load(
-        "./checkpoints/latest_checkpoint.pth",
+        config.CHECKPOINT_PATH,
         map_location=device,
         weights_only=True
     )
 
-    config = checkpoint["config"]
+    checkpoint_config = checkpoint["config"]
 
     # 2. 加载 Tokenizer
     tokenizer = AutoTokenizer.from_pretrained(
-        "./data/tokenized/tokenizer",
+        config.TOKENIZER_PATH,
         trust_remote_code=True
     )
 
-    # prompt = "从前，有一只小兔子"
-    #
-    # test_ids = tokenizer.encode(
-    #     prompt,
-    #     add_special_tokens=False
-    # )
-    #
-    # test_text = tokenizer.decode(
-    #     test_ids,
-    #     skip_special_tokens=False,
-    #     clean_up_tokenization_spaces=False
-    # )
-    #
-    # print("原始文本:", repr(prompt))
-    # print("解码文本:", repr(test_text))
-    # print("是否完全一致:", prompt == test_text)
+    print(f"config:{checkpoint_config}")
 
+    ffn_type = checkpoint_config.get("ffn_type","relu")
     # 3. 创建 GPT
     model = GPT(
-        vocab_size=config["vocab_size"],
-        d_model=config["d_model"],
-        hidden_dim=config["hidden_dim"],
-        num_heads=config["num_heads"],
-        num_layers=config["num_layers"],
-        max_seq_len=config["block_size"]
+        vocab_size=checkpoint_config["vocab_size"],
+        d_model=checkpoint_config["d_model"],
+        hidden_dim=checkpoint_config["hidden_dim"],
+        num_heads=checkpoint_config["num_heads"],
+        num_layers=checkpoint_config["num_layers"],
+        max_seq_len=checkpoint_config["block_size"],
+        ffn_type=ffn_type
     )
 
     model = model.to(device)
@@ -120,7 +109,7 @@ def main():
         checkpoint["model_state_dict"]
     )
 
-    print(f"模型加载成功，训练步数: {checkpoint['global_step']}")
+    print(f"模型加载成功，训练步数: {checkpoint['global_step']} version: {checkpoint_config['model_version']}")
 
     # 5. 输入 Prompt
     prompt = "从前，有一只小兔子"

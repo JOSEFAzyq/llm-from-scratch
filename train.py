@@ -3,33 +3,37 @@ from ast import AugLoad
 import torch
 import os
 import torch.nn as nn
+import config
+
 from torch.utils.data import DataLoader
 from transformers import AutoTokenizer
 
 from src.dataset import GPTDataset
 from src.models.gpt import GPT
 
-checkpoint_dir = "./checkpoints/model_v2"
-os.makedirs(checkpoint_dir, exist_ok=True)
-checkpoint_path = os.path.join(
-    checkpoint_dir,
-    "latest_checkpoint.pth"
-)
+model_version = config.MODEL_VERSION
+ffn_type = config.FFN_TYPE
 
-block_size = 128  # 一个批次中多少token
-batch_size = 16  # 批次数量
+checkpoint_dir = config.CHECKPOINT_DIR
+checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
-d_model = 256  # 特征维度
-hidden_dim = 1024  # 隐藏维度
-num_heads = 4  # 头数量
-num_layers = 4 # 堆叠数量
+checkpoint_path = config.CHECKPOINT_PATH
 
-learning_rate = 3e-4  # 学习率
+
+block_size = config.BLOCK_SIZE  # 一个批次中多少token
+batch_size = config.BATCH_SIZE  # 批次数量
+
+d_model = config.D_MODEL  # 特征维度
+hidden_dim = config.HIDDEN_DIM  # 隐藏维度
+num_heads = config.NUM_HEADS  # 头数量
+num_layers = config.NUM_LAYERS # 堆叠数量
+
+learning_rate = config.LEARNING_RATE  # 学习率
 
 # 训练配置
-steps_per_epoch = 200
-total_steps = 20000
-val_steps = 10
+steps_per_epoch = config.STEPS_PER_EPOCH
+total_steps = config.TOTAL_STEPS
+val_steps = config.VAL_STEPS
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -37,7 +41,7 @@ print("device",device)
 
 # 加载tokenizer
 tokenizer = AutoTokenizer.from_pretrained(
-    "./data/tokenized/tokenizer/",
+    str(config.TOKENIZER_PATH),
     trust_remote_code=True
 )
 
@@ -47,7 +51,7 @@ vocab_size = len(tokenizer)
 num_samples = batch_size*steps_per_epoch
 
 train_dataset = GPTDataset(
-    bin_path="./data/tokenized/train.bin",
+    bin_path=str(config.TRAIN_DATA_PATH),
     block_size=block_size,
     num_samples=num_samples
 )
@@ -60,9 +64,9 @@ train_loader = DataLoader(
 )
 
 val_dataset = GPTDataset(
-    bin_path="./data/tokenized/val.bin",
+    bin_path=str(config.VAL_DATA_PATH),
     block_size=block_size,
-    num_samples=batch_size*val_steps
+    num_samples=batch_size * val_steps
 )
 
 val_loader = DataLoader(
@@ -79,11 +83,12 @@ assert len(train_loader) == steps_per_epoch
 # 创建模型
 model = GPT(
     vocab_size=vocab_size,
-    d_model=d_model,
-    hidden_dim=hidden_dim,
-    num_heads=num_heads,
-    num_layers=num_layers,
-    max_seq_len=block_size
+    d_model=config.D_MODEL,
+    hidden_dim=config.HIDDEN_DIM,
+    num_heads=config.NUM_HEADS,
+    num_layers=config.NUM_LAYERS,
+    max_seq_len=block_size,
+    ffn_type=ffn_type
 ).to(device)
 
 
@@ -135,13 +140,17 @@ if os.path.exists(checkpoint_path):
 else:
     print("未发现 Checkpoint,从头开始训练")
 
+print(
+    "模型参数量:",
+    sum(p.numel() for p in model.parameters())
+)
 epoch = start_epoch
 
 while global_step < total_steps:
     epoch += 1
     model.train()
     total_loss = 0.0
-
+    
     for step,(x,y) in enumerate(train_loader):
         x = x.to(device)
         y = y.to(device)
@@ -168,17 +177,18 @@ while global_step < total_steps:
         total_loss += loss.item()
         global_step +=1
 
-        if step % 100 == 0:
+        if (step+1) % 100 == 0:
             print(
                 f"Epoch: {epoch}, "
-                f"Step: {step + 1}, "
+                f"Step: {step+1}, "
                 f"Global Step: {global_step}, "
                 f"Loss: {loss.item():.4f}"
             )
         # 达到总训练目标就停止
         if global_step >= total_steps:
             break
-    avg_loss = total_loss / (step + 1)
+
+    avg_loss = total_loss / steps_per_epoch
     val_loss = evaluate(model=model,val_batches=val_batches,loss_fn=loss_fn,vocab_size=vocab_size,device=device)
     print(
         f"Epoch: {epoch}, "
@@ -192,6 +202,8 @@ while global_step < total_steps:
         "optimizer_state_dict": optimizer.state_dict(),
         "val_loss": val_loss,
         "config": {
+            "model_version":model_version,
+            "ffn_type":config.FFN_TYPE,
             "vocab_size": vocab_size,
             "block_size": block_size,
             "d_model": d_model,
