@@ -23,9 +23,8 @@ VAL_FIX_DATA_PATH =DATA_DIR/"fixed_val_2048.npz"
 # ============================================================
 
 # 修改这一项即可切换实验
-EXPERIMENT_NAME = "model_v3a"
-FFN_TYPE = "relu"
-MODEL_VERSION = EXPERIMENT_NAME
+EXPERIMENT_NAME = "model_v4_bf16"
+FFN_TYPE = "swiglu" #relu swiglu
 
 CHECKPOINT_DIR = ROOT_DIR / "checkpoints" / EXPERIMENT_NAME
 CHECKPOINT_PATH = CHECKPOINT_DIR / "latest_checkpoint.pth"
@@ -38,7 +37,7 @@ CHECKPOINT_PATH = CHECKPOINT_DIR / "latest_checkpoint.pth"
 BLOCK_SIZE = 128
 
 D_MODEL = 256
-HIDDEN_DIM = 1024
+HIDDEN_DIM = 682
 NUM_HEADS = 4
 NUM_LAYERS = 4
 
