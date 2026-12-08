@@ -27,7 +27,7 @@ class GPTDataset(Dataset):
     def __getitem__(self, index):
         start = np.random.randint(
             0,
-            len(self.data) - self.block_size - 1
+            len(self.data) - self.block_size
         )
 
         chunk = self.data[

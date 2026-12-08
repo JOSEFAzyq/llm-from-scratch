@@ -36,7 +36,11 @@ val_steps = config.VAL_STEPS
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
+use_bf16 = (
+    config.USE_BF16
+    and device.type == "cuda"
+    and torch.cuda.is_bf16_supported()
+)
 
 print("device:", device)
 print("BF16:", use_bf16)
@@ -56,7 +60,7 @@ vocab_size = len(tokenizer)
 num_samples = batch_size * steps_per_epoch
 
 train_dataset = GPTDataset(
-    bin_path=str(config.TRAIN_DATA_PATH), block_size=block_size, num_samples=num_samples
+    bin_path=str(config.VAL_FIX_DATA_PATH), block_size=block_size, num_samples=num_samples
 )
 
 train_loader = DataLoader(
