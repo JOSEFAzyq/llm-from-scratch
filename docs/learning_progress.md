@@ -1,20 +1,15 @@
 # 学习进度
 
-最后更新：2026-12-08
+最后更新：2026-12-09
 
 ## 一、当前学习阶段
 
-阶段：现代 LLM 架构进阶
+当前章节为 BPE Tokenizer，近期目标是建立中文对话基线。`model_v4_bf16` 是 TinyStories 历史实验的现有配置。
 
-当前模型：model_v4_bf16
-
-当前知识点：RMSNorm
-
-下一目标：model_v5_rmsnorm
-
-学习主线：
-
-基础 GPT → SwiGLU → RMSNorm → RoPE → MQA/GQA → 现代 LLM
+- **已讲解**：字符级 Tokenizer、BPE 基本思想、相邻 Token Pair 频率、`Counter` 与 `zip`、词表大小与序列长度的权衡、Embedding 和 LM Head 参数量。
+- **已实现（本地静态核查）**：`test/bpe.py` 的相邻对计数已使用 `zip(tokens, tokens[1:])` 产生的 tuple 作为 `Counter` 的键。学习者尚未反馈修正后的运行结果。
+- **当前练习**：学习者自行实现 `merge_pair`，使用 `while` 指针进行非重叠的相邻 Token 合并，验证空输入、单 Token、无匹配、末尾匹配和连续重复 Token。当前函数只有骨架，完整 BPE 待实现。
+- **数据准备**：已通过 HF-Mirror 下载 `opencsg/chinese-cosmopedia` 前五个 Parquet 分片，共 1,347,373 条、5.65 GiB，已完成非随机初步抽样。`opencsg/smoltalk-chinese` 是 SFT 候选，待定且尚未下载。数据许可证及部署条件待核实。
 
 ## 二、已实现的基础知识与模型功能
 
@@ -100,7 +95,7 @@
 - [ ] Weight Tying
 - [ ] KV Cache
 
-## 三、当前章节：RMSNorm
+## 三、RMSNorm 练习与暂缓事项
 
 ### 已讲解或完成练习的内容
 
@@ -121,14 +116,14 @@
 - [x] FP32 归一化计算与 BF16 的关系
 - [x] RMSNorm 类的首次实现及代码 Review
 
+### 已实现与已验证
+
+- [x] 本地 `help/rms_norm.py` 已改用 `x.square().mean(...)`，仅保留可学习 Weight。
+- [x] 学习者报告独立前向验证结果：输出 `torch.Size([16, 128, 256])`，参数量 256，与 `nn.RMSNorm` 的一致性检查为 `True`（`torch.allclose(y1, y2, atol=1e-6)`，两者 `eps=1e-5`）。
+
 ### 尚未完成
 
-- [ ] 修正 RMSNorm 中 square 与 sqrt 混淆的问题
-- [ ] 删除 RMSNorm 中不应存在的 Bias
 - [ ] 确认修正后的代码已经提交 GitHub
-- [ ] 与 nn.RMSNorm 进行一致性验证
-- [ ] 验证输出 Shape
-- [ ] 验证参数数量为 256
 - [ ] 验证输出没有 NaN 或 Inf
 - [ ] 验证零向量输入
 - [ ] 验证反向传播
@@ -140,7 +135,7 @@
 - [ ] 验证旧模型 Checkpoint 兼容性
 - [ ] 进行 RMSNorm 对照训练
 
-注意：ChatGPT 已经给出错误原因和修正方案，但学习者尚未提供修正后的实际测试结果。
+GPT 的 Block 和最终归一化层仍使用 LayerNorm。RMSNorm 集成及对照训练暂缓，优先建立中文对话基线。
 
 ## 四、当前模型配置
 
@@ -176,7 +171,7 @@
 - [ ] 跨实验固定验证集
 - [ ] 独立训练与验证随机数生成器
 - [ ] 统一实验随机种子
-- [ ] 可配置的 BF16 开关
+- [x] 可配置的 BF16 开关（`config.USE_BF16`，训练入口另检查 CUDA 设备与 BF16 支持）
 - [ ] 保存随机数生成器状态
 - [ ] Gradient Clipping
 - [ ] Learning Rate Warmup
@@ -188,18 +183,13 @@
 
 以上属于后续完善事项，不要求在当前章节全部实现。
 
+已知问题仍存在。`train.py` 的训练 Dataset 将 `VAL_FIX_DATA_PATH` 指向的 `fixed_val_2048.npz` 作为原始 `uint16` 文件读取。实际验证从 `VAL_DATA_PATH` 随机采样，`val_batches` 只固定单次运行内的样本。详见[错题本 M008](mistakes.md#m008验证集固定范围的误区)。
+
 ## 六、下一课执行顺序
 
-1. 读取最新 GitHub 源代码。
-2. 检查 RMSNorm 是否已经修正。
-3. 完成 RMSNorm 单元测试。
-4. 理解如何通过配置切换 LayerNorm 和 RMSNorm。
-5. 由学习者自行实现模型集成。
-6. ChatGPT 进行代码 Review。
-7. 建立 model_v5_rmsnorm 实验。
-8. 在相同验证集上比较模型。
-9. 记录实际 Loss、Tokens/s、显存和生成结果。
-10. 进入 RoPE 章节。
+1. 复查 `test/bpe.py` 的 tuple 计数，并由学习者提供实际运行结果。
+2. 由学习者完成 `merge_pair` 并运行边界用例，ChatGPT 逐步讲解和 Review。
+3. 完成简易字符级 BPE，再进入 Byte-level BPE。完整顺序见[学习路线](learning_roadmap.md#十三当前优先路线)。
 
 ## 七、GitHub 状态
 

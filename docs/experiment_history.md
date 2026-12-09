@@ -1,6 +1,6 @@
 # 模型实验历史
 
-最后更新：2026-12-08
+最后更新：2026-12-09
 
 ## 一、实验目标
 
@@ -28,7 +28,7 @@
 
 未来版本名称仅为暂定计划，并非已经创建的 Git Tag 或已训练完成的模型。
 
-## 三、当前基线：model_v4_bf16
+## 三、TinyStories 历史基线：model_v4_bf16
 
 ### 模型配置
 
@@ -129,9 +129,9 @@
 
 历史 ReLU 模型是否实际使用上述配置，仍需根据 Checkpoint 或 Git 历史确认。
 
-## 五、下一实验：model_v5_rmsnorm
+## 五、暂缓的对照实验：model_v5_rmsnorm
 
-状态：尚未完成模型集成和训练。
+状态：尚未完成模型集成和训练，优先建立中文对话基线。下列配置和参数量计算保留为当时的对照设计。
 
 实验目的：
 
@@ -238,7 +238,7 @@ STEPS_PER_EPOCH 表示人工定义的统计、验证及保存周期，不等同�
 
 val_batches = list(val_loader) 可以固定单次运行期间的验证样本，但在随机 Dataset 下不能自动保证跨运行一致。
 
-仓库已经存在 prepare_fixed_val.py 和 fixed_val_2048.npz 相关配置。是否已经完成持久化验证集接入，需要进一步检查实际代码。
+2026-12-09 本地源码复核：`train.py` 的训练 Dataset 仍误用 `VAL_FIX_DATA_PATH`，将 `fixed_val_2048.npz` 交给按原始 `uint16` 读取的 `GPTDataset`。训练入口的验证仍从 `VAL_DATA_PATH` 随机采样并在单次运行内固定。独立的 `evaluate_compare.py` 使用 `np.load` 加载持久化验证数据。
 
 当前 Checkpoint 保存了模型和优化器状态，但未确认保存随机数生成器状态，因此无法保证严格的逐步可复现式断点续训。
 
@@ -266,3 +266,54 @@ val_batches = list(val_loader) 可以固定单次运行期间的验证样本，�
 - 实验限制：
 - 实验结论：
 - 下一步计划：
+
+## 九、2026-12-09 独立 RMSNorm 练习验证
+
+本地 `help/rms_norm.py` 已改为先平方再求均值，并移除 Bias。学习者报告的前向运行记录如下。
+
+| 检查项 | 结果 |
+|---|---|
+| 输出 Shape | `torch.Size([16, 128, 256])` |
+| 参数量 | 256 |
+| 与 `nn.RMSNorm` 一致性 | `True`（两者 `eps=1e-5`，`torch.allclose` 使用 `atol=1e-6`） |
+
+边界条件和梯度测试待完成，GPT 集成与对照训练暂缓。暂无 v5 训练结果。
+
+## 十、2026-12-09 Chinese Cosmopedia 语料检查
+
+已通过 HF-Mirror 下载 `opencsg/chinese-cosmopedia` 的前五个分片，目录为 `data/raw/chinese-cosmopedia/data/`。行数和抽样统计来自学习者的运行记录。
+
+| 分片 | 样本数 |
+|---|---:|
+| `00000.parquet` | 269551 |
+| `00001.parquet` | 269310 |
+| `00002.parquet` | 269311 |
+| `00003.parquet` | 269737 |
+| `00004.parquet` | 269464 |
+| 合计 | 1347373 |
+
+总文件大小为 5.65 GiB。字段为 `text`（String）、`score`（Double）、`source`（String）和 `data_format`（String）。
+
+### 初步抽样统计
+
+`scripts/analyze_corpus.py` 每个文件顺序读取前 2000 条，共 10000 条。文本长度按 `len(text)` 计算。
+
+| 指标 | 结果 |
+|---|---|
+| 文本长度 P25/P50/P75/P90/P99 | [1361, 2244, 4734, 7005.1, 10400.02] |
+| Score Min | 0.75 |
+| Score Max | 0.9462890625 |
+| Score Mean | 0.838880810546875 |
+| Score P25/P50/P75/P90/P99 | [0.81738281, 0.84375, 0.86376953, 0.87841797, 0.90185547] |
+
+| Source | 条数 | Data Format | 条数 |
+|---|---:|---|---:|
+| baike | 6983 | middle school textbook | 2997 |
+| knowledge qa | 1504 | normal story | 2192 |
+| blog | 1398 | college textbook | 1974 |
+| wiki | 115 | wikihow | 1764 |
+| | | preschool story | 1073 |
+
+本次是非随机初步抽样，完整语料分布仍待评估。文档占比与 Token 占比需分别测量。Score 的精确定义待确认，当前暂缓按评分做激进过滤。
+
+中文对话 SFT 候选为 `opencsg/smoltalk-chinese`，尚未正式确定或下载。数据许可证及部署条件待核实。

@@ -79,10 +79,14 @@ print(f"总字数数量: {total_chars}")
 print(f"平均文本长度: {np.mean(lengths):.2f}")
 print(f"最短文本长度: {min(lengths)}")
 print(f"最长文本长度: {max(lengths)}")
+print(f"文本长度分布: {np.percentile(lengths,[25,50,75,90,99])}")
 
 print(f"score 最小值: {min(scores)}")
 print(f"score 最大值: {max(scores)}")
 print(f"score 平均值: {np.mean(scores)}")
+print("Score Percentiles:",
+      np.percentile(scores, [25, 50, 75, 90, 99]))
+
 print("-"*50)
 print(f"source分布: {source_counter}")
 print("-"*50)

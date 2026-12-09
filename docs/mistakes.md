@@ -1,6 +1,6 @@
 # 学习错题本
 
-最后更新：2026-12-08
+最后更新：2026-12-09
 
 本文件记录学习过程中出现的真实错误和知识理解障碍。
 
@@ -117,7 +117,7 @@ NaN 在后续 mean 和乘法操作中传播，可能使整个 Token 的归一化
     torch.isinf(x).any()
     torch.isfinite(x).all()
 
-状态：已指出问题，等待修正后的实际测试结果。
+后续状态（2026-12-09）：本地实现已改为 `x.square().mean(...)`，学习者报告与 `nn.RMSNorm` 的前向一致性检查为 `True`。专门的边界条件测试待完成。
 
 ---
 
@@ -149,7 +149,7 @@ NaN 在后续 mean 和乘法操作中传播，可能使整个 Token 的归一化
 
 另外，即使使用标准 LayerNorm，Bias 默认初始化也应该是 0，而不是 1。
 
-状态：已指出问题，等待修正后的实际测试结果。
+后续状态（2026-12-09）：本地实现已移除 Bias，学习者报告实际参数量为 256。
 
 ---
 
@@ -238,6 +238,8 @@ np.random.randint 的上界不包含在采样范围内。
 
 状态：已建议修改，实际远程代码状态待确认。
 
+后续状态（2026-12-09）：本地 `src/dataset.py` 已使用 `len(self.data) - self.block_size` 作为上界。
+
 ---
 
 ## M008：验证集固定范围的误区
@@ -265,7 +267,7 @@ np.random.randint 的上界不包含在采样范围内。
 
 仓库中已有固定验证集相关脚本和配置，需确认是否已经实际接入。
 
-状态：待进一步检查。
+后续状态（2026-12-09，本地静态核查）：问题仍存在。`train.py` 将 `config.VAL_FIX_DATA_PATH` 传给训练 `GPTDataset`，该路径指向 `fixed_val_2048.npz`。`prepare_fixed_val.py` 将 `X` 和 `Y` 保存为压缩 NPZ，而 `GPTDataset` 使用 `np.memmap(..., dtype=np.uint16)` 读取原始 Token 流，无法按 NPZ 结构读取样本。训练配置另有 `TRAIN_DATA_PATH` 指向 `train.bin`。实际验证 Dataset 仍从 `VAL_DATA_PATH` 指向的 `val.bin` 随机采样，仅在单次运行内由 `val_batches` 固定。`evaluate_compare.py` 独立使用 `np.load` 读取 NPZ。
 
 ---
 
@@ -290,6 +292,14 @@ Dataset 的 __getitem__ 忽略 index，直接随机采样 Token 窗口。
     Tokens/s
 
 此项属于概念澄清，不属于必须修改的代码 Bug。
+
+---
+
+## M010：BPE Pair 拼接丢失 Token 边界
+
+原练习把相邻 Token 拼接为字符串后用作 `Counter` 的键。`("人工", "智能")` 和 `("人工智", "能")` 都会变成 `"人工智能"`，导致不同 Pair 的频次相加。
+
+已讲解直接用 tuple 作键。当前本地 `test/bpe.py` 已按 tuple 计数，学习者尚未反馈修正后的运行结果。`merge_pair` 的实现与边界测试仍待完成。
 
 ---
 

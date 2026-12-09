@@ -1,6 +1,6 @@
 # LLM 核心知识笔记
 
-最后更新：2026-12-08
+最后更新：2026-12-09
 
 ## 01. Tensor Shape 约定
 
@@ -451,3 +451,17 @@ GPU 显存指标：
 表示 PyTorch Tensor 已分配显存的峰值，不等同于整个 GPU 的总显存占用。
 
 频繁调用 loss.item() 可能导致 CPU/GPU 同步，后续性能优化阶段再深入研究。
+
+## 18. Parquet、UTF-8 与 Tokenizer
+
+已讲解 Parquet 的二进制列式存储。文件按行切分为 Row Group，每个 Row Group 中每列的数据形成一个 Column Chunk，Column Chunk 再分成 Page。Schema 描述字段及类型，Metadata 记录行数、Row Group 等信息，可用于查看文件结构和统计记录数。
+
+UTF-8 将 Unicode 字符编码成字节。`len(text)` 统计 Python 字符串的 Unicode 码点数，UTF-8 字节数可用 `len(text.encode("utf-8"))` 计算。Tokenizer 按词表和切分规则把文本转成模型使用的 Token ID，Token 数取决于 Tokenizer。语料的文档占比也无法直接推算 Token 占比。
+
+## 19. 字符级 BPE 与词表成本
+
+已讲解从字符级 Token 开始，统计相邻 Token Pair 的频率，将高频 Pair 合并为新 Token，再基于新序列重复统计与合并。`zip(tokens, tokens[1:])` 生成相邻的二元组，`Counter` 以 tuple 保存 Token 边界。拼接字符串会让 `("人工", "智能")` 和 `("人工智", "能")` 得到同一个键。
+
+较大的词表可能缩短同一段文本的 Token 序列，同时增大词表相关权重和输出 Logits。在当前独立权重的 GPT 中，词表大小为 `V`、特征维度为 `D` 时，Embedding 有 `V × D` 个参数，带 Bias 的 LM Head 有 `D × V + V` 个参数。比较不同词表时应在同一批文本上统计实际编码长度，并记录相应的模型成本。
+
+本地练习已改用 tuple 计数，运行结果待学习者反馈。下一步用 `while` 实现从左到右的非重叠合并。例如匹配 `("a", "a")` 时，`["a", "a", "a"]` 的预期结果为 `["aa", "a"]`。这是练习的预期行为，完整 BPE 仍待实现。
