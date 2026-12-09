@@ -6,9 +6,10 @@
 
 当前章节为 BPE Tokenizer，近期目标是建立中文对话基线。`model_v4_bf16` 是 TinyStories 历史实验的现有配置。
 
-- **已讲解**：字符级 Tokenizer、BPE 基本思想、相邻 Token Pair 频率、`Counter` 与 `zip`、词表大小与序列长度的权衡、Embedding 和 LM Head 参数量。
-- **已实现（本地静态核查）**：`test/bpe.py` 的相邻对计数已使用 `zip(tokens, tokens[1:])` 产生的 tuple 作为 `Counter` 的键。学习者尚未反馈修正后的运行结果。
-- **当前练习**：学习者自行实现 `merge_pair`，使用 `while` 指针进行非重叠的相邻 Token 合并，验证空输入、单 Token、无匹配、末尾匹配和连续重复 Token。当前函数只有骨架，完整 BPE 待实现。
+- **已讲解**：字符级 Tokenizer、BPE 基本思想、相邻 Token Pair 频率、Pair 的 tuple 结构与 Token 边界、`Counter` 与 `zip`、词表大小与序列长度的权衡、Embedding 和 LM Head 参数量。
+- **已实现（本地静态核查）**：`test/bpe.py` 已使用 `zip(tokens, tokens[1:])` 产生的 tuple 作为 `Counter` 的键。学习者已手写 `merge_pair`，并修正首次实现中 `while i < len(tokens)-1` 遗漏未合并尾 Token 的问题。
+- **静态 Review 已通过**：修正后的实现使用 `while i < len(tokens)` 遍历所有 Token，并先检查右邻居是否存在，再通过 `and` 的短路机制安全访问 `tokens[i+1]`。
+- **运行验证待记录**：源码已有边界用例的断言，实际通过状态以运行结果为准。BPE Train 循环、Vocabulary、有序 Merge Rules、Encode 和 Decode 仍待实现。
 - **数据准备**：已通过 HF-Mirror 下载 `opencsg/chinese-cosmopedia` 前五个 Parquet 分片，共 1,347,373 条、5.65 GiB，已完成非随机初步抽样。`opencsg/smoltalk-chinese` 是 SFT 候选，待定且尚未下载。数据许可证及部署条件待核实。
 
 ## 二、已实现的基础知识与模型功能
@@ -187,9 +188,12 @@ GPT 的 Block 和最终归一化层仍使用 LayerNorm。RMSNorm 集成及对照
 
 ## 六、下一课执行顺序
 
-1. 复查 `test/bpe.py` 的 tuple 计数，并由学习者提供实际运行结果。
-2. 由学习者完成 `merge_pair` 并运行边界用例，ChatGPT 逐步讲解和 Review。
-3. 完成简易字符级 BPE，再进入 Byte-level BPE。完整顺序见[学习路线](learning_roadmap.md#十三当前优先路线)。
+1. 确认 Pair 频率统计使用 tuple 作为键，并检查实际计数输出。
+2. 运行 `merge_pair` 边界用例，记录空输入、单 Token、无匹配、末尾匹配、未合并尾 Token 和重复 Token 的结果。
+3. 将 Pair 统计与 `merge_pair` 组合，实现 BPE Train 循环。
+4. 在训练中更新 Vocabulary，并按合并发生的顺序保存 Merge Rules。
+5. 实现 Encode 与 Decode。
+6. 进入 Byte-level BPE。完整顺序见[学习路线](learning_roadmap.md#十三当前优先路线)。
 
 ## 七、GitHub 状态
 

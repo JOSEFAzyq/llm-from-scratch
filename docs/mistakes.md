@@ -299,7 +299,17 @@ Dataset 的 __getitem__ 忽略 index，直接随机采样 Token 窗口。
 
 原练习把相邻 Token 拼接为字符串后用作 `Counter` 的键。`("人工", "智能")` 和 `("人工智", "能")` 都会变成 `"人工智能"`，导致不同 Pair 的频次相加。
 
-已讲解直接用 tuple 作键。当前本地 `test/bpe.py` 已按 tuple 计数，学习者尚未反馈修正后的运行结果。`merge_pair` 的实现与边界测试仍待完成。
+已讲解直接用 tuple 作键。当前本地 `test/bpe.py` 已按 tuple 计数，实际计数输出待确认。此条归档时 `merge_pair` 尚待实现，后续实现与纠错见 M011。
+
+---
+
+## M011：merge_pair 遗漏未参与合并的尾 Token
+
+首次实现使用 `while i < len(tokens)-1`。当最后一个 Token 未参与合并时，指针到达该位置就退出循环，尾 Token 因此丢失。单 Token 输入也会直接跳过循环。
+
+已修正为 `while i < len(tokens)`。在尝试匹配相邻 Pair 时，先判断 `i < len(tokens)-1`，再借助 `and` 短路求值保护 `tokens[i+1]`。当右侧没有相邻 Token 时，保留当前 Token。
+
+状态：学习者已修正，ChatGPT 静态 Code Review 已通过。源码已有边界用例断言，测试状态以实际运行结果为准。
 
 ---
 

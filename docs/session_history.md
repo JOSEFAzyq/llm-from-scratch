@@ -277,3 +277,20 @@ https://github.com/JOSEFAzyq/llm-from-scratch
 ### 四、教学分工
 
 延续数学推导、手写核心代码、逐步练习、Code Review、实际测试和控制变量实验。ChatGPT 负责原理、课程设计和代码检查，学习者负责核心实现和模型实验，Codex 可协助维护档案及非核心工程任务。
+
+### 五、BPE 练习增量记录
+
+学习者已学习 Token Pair 的 tuple 结构及 Token 边界，并手写 `merge_pair`。首次实现的 `while i < len(tokens)-1` 会遗漏未参与合并的尾 Token。已改为 `while i < len(tokens)`，并在访问 `tokens[i+1]` 前用 `and` 短路保护。修正后的实现已通过 ChatGPT 静态 Code Review。源码已有边界用例断言，实际测试结果待记录。
+
+## Session 03
+
+下一会话名称：03｜Tokenizer 底层原理：BPE、Byte-level BPE 与中文词表设计
+
+状态：待开始。按以下断点继续：
+
+1. 确认 Pair 频率统计使用 tuple 作为键，并检查实际计数输出。
+2. 运行 `merge_pair` 边界测试并记录实际结果。
+3. 组合 Pair 统计与 `merge_pair`，实现 BPE Train 循环。
+4. 维护 Vocabulary 和有序 Merge Rules。
+5. 实现 Encode 与 Decode。
+6. 进入 Byte-level BPE。
