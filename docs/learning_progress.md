@@ -1,15 +1,18 @@
 # 学习进度
 
-最后更新：2026-12-09
+最后更新：2026-12-15
 
 ## 一、当前学习阶段
 
-当前章节为 BPE Tokenizer，近期目标是建立中文对话基线。`model_v4_bf16` 是 TinyStories 历史实验的现有配置。
+第三阶段 Tokenizer 核心算法学习已结束。当前任务是选择正式中文词表，再接入预处理和 GPT。`model_v4_bf16` 为 TinyStories 历史配置。
 
 - **已讲解**：字符级 Tokenizer、BPE 基本思想、相邻 Token Pair 频率、Pair 的 tuple 结构与 Token 边界、`Counter` 与 `zip`、词表大小与序列长度的权衡、Embedding 和 LM Head 参数量。
 - **已实现（本地静态核查）**：`test/bpe.py` 已使用 `zip(tokens, tokens[1:])` 产生的 tuple 作为 `Counter` 的键。学习者已手写 `merge_pair`，并修正首次实现中 `while i < len(tokens)-1` 遗漏未合并尾 Token 的问题。
 - **静态 Review 已通过**：修正后的实现使用 `while i < len(tokens)` 遍历所有 Token，并先检查右邻居是否存在，再通过 `and` 的短路机制安全访问 `tokens[i+1]`。
-- **运行验证待记录**：源码已有边界用例的断言，实际通过状态以运行结果为准。BPE Train 循环、Vocabulary、有序 Merge Rules、Encode 和 Decode 仍待实现。
+- **已讲解并实现**：字符级 BPE 训练与编解码、UTF-8 字节级 BPE、预切分、整数 ID 与频率加权、按合并优先级编码、Pair 倒排索引、增量计数、堆及延迟删除、特殊 Token 和保存加载。已分析训练与编码复杂度。
+- **静态验证**：已核对各教学版本和训练入口，4096 产物含 256 个基础字节、3833 条合并规则和 7 个特殊 Token。源码中的单元测试和 V2/V3 Benchmark 断言缺少独立运行记录。
+- **运行验证**：[中文 4096 实验](experiment_history.md)已训练 2000 篇，验证 200 篇，Round-trip 通过。行号无交集，内容级去重待验证。
+- **待完成**：8192、16384 对照，选定正式词表及预训练数据划分。当前 Tokenizer 抽样只用于词表实验。
 - **数据准备**：已通过 HF-Mirror 下载 `opencsg/chinese-cosmopedia` 前五个 Parquet 分片，共 1,347,373 条、5.65 GiB，已完成非随机初步抽样。`opencsg/smoltalk-chinese` 是 SFT 候选，待定且尚未下载。数据许可证及部署条件待核实。
 
 ## 二、已实现的基础知识与模型功能
@@ -169,7 +172,7 @@ GPT 的 Block 和最终归一化层仍使用 LayerNorm。RMSNorm 集成及对照
 ## 五、训练工程待完善事项
 
 - [ ] 确认训练和验证数据不存在泄漏
-- [ ] 跨实验固定验证集
+- [ ] 跨 GPT 训练实验固定验证集（Tokenizer 的行号划分已单独归档）
 - [ ] 独立训练与验证随机数生成器
 - [ ] 统一实验随机种子
 - [x] 可配置的 BF16 开关（`config.USE_BF16`，训练入口另检查 CUDA 设备与 BF16 支持）
@@ -188,12 +191,9 @@ GPT 的 Block 和最终归一化层仍使用 LayerNorm。RMSNorm 集成及对照
 
 ## 六、下一课执行顺序
 
-1. 确认 Pair 频率统计使用 tuple 作为键，并检查实际计数输出。
-2. 运行 `merge_pair` 边界用例，记录空输入、单 Token、无匹配、末尾匹配、未合并尾 Token 和重复 Token 的结果。
-3. 将 Pair 统计与 `merge_pair` 组合，实现 BPE Train 循环。
-4. 在训练中更新 Vocabulary，并按合并发生的顺序保存 Merge Rules。
-5. 实现 Encode 与 Decode。
-6. 进入 Byte-level BPE。完整顺序见[学习路线](learning_roadmap.md#十三当前优先路线)。
+1. 对照 `custom_4096/corpus_split.json` 的源文件信息和行号，固定词表实验样本、预切分规则、最低频率与特殊 Token。
+2. 比较三档词表的实际大小、CPT、BPT、序列长度缩减、吞吐量和模型成本，逐档核对 Round-trip。
+3. 选定词表后按[学习路线](learning_roadmap.md#十三当前优先路线)进入正式数据预处理。停止新增 BPE 优化版本。
 
 ## 七、GitHub 状态
 

@@ -129,11 +129,11 @@ class ByteBPETokenizer(ByteBPEV2):
 
         print("Initial pairs:", len(pair_counts))
         print(f"Init seconds: {init_elapsed:.3f}")
-        # 这一步构建了堆排序,可以快速获取频率最大的pair  (用的最小堆,所以用了负数频率)  之后可以最低成本获取到频率最大的pair
+        # 这一步构建了堆,可以快速获取频率最大的pair  (用的最小堆,所以用了负数频率)  之后可以最低成本获取到频率最大的pair
 
         # 先分析bpe的目的是什么: 1. 找到高频词组  2. 合并词组[合并后的词组加入词表]  3. 循环直到满足词表数量,或者没有合适的词组(出现频太低)
-        # 简单bpe会出现问题: 1. 高频词组需要循环查找 2. 合并词组需要循环 复杂度n^2   通过倒排来优化速度,主要是优化查找高频词组的速度(降低至堆排序),以及词组所在语料.
-        # bpe进化:  粗暴 => byte-level => 倒排
+        # 简单bpe会出现问题: 1. 高频词组需要循环查找 2. 合并词组需要循环 复杂度n^2   通过倒排来优化速度,主要是优化查找高频词组的速度(降低至建堆),以及词组所在语料.
+        # bpe进化:  byte-level 表达能力  堆和懒删除 优化算法
         # 但是需要解决如何维护频率的问题. A和B两个词组合并成AB,出现次数为F(AB).但是这里会影响到任何A,B挨在一起的词组的频率. 比如DF(AB)E.AB合成C后,DFCE.那么FA和BE的组合频率也会受到影响.
         # 所以在本版本中. 需要遍历存在A,B词组的语料.记录合并前的词组频率以及合并后的词组频率,计算每个词组变化的数量,再更新到倒排索引中.
 
@@ -156,15 +156,15 @@ class ByteBPETokenizer(ByteBPEV2):
             # 不停的找到最大频率的pair,直到这个频率低于最小频率就停止
             while heap:
 
-                # 拿到最高频的pair的频率负数和pair本身
+                # 拿到最高频的pair的频率负数和pair本身(可能是旧频率,所以需要全局对比一下)
                 neg_count, pair = heapq.heappop(heap)
 
-                # 再拿一次频率  这里为什么要拿第二次没看懂,理论上绝对值肯定是相等的
+                # 从全局中获取真实频率.
                 current_count = pair_counts.get(
                     pair, 0
                 )
 
-                # Lazy deletion 这里什么骚操作没看懂
+                # Lazy deletion 如果两者不相等,则说明该频率是旧的,跳过
                 if -neg_count != current_count:
                     continue
 
@@ -191,7 +191,7 @@ class ByteBPETokenizer(ByteBPEV2):
             # 为pair生成新的id
             new_id = len(self.vocab)
 
-            # 新塞入到词库中  [id => pair]
+            # 新塞入到词库中  [id => bytes]
             self.vocab[new_id] = (
                 self.vocab[best_pair[0]]
                 + self.vocab[best_pair[1]]
@@ -314,7 +314,7 @@ class ByteBPETokenizer(ByteBPEV2):
 
                 if count > 0:
                     # 小巧思,减少堆重建的次数.
-                    # 这里如果是数量减少的 pair . 会同时存在 -旧次数,pair 和 -新次数,pair.  因为新次数<旧次数. 所以会新次数会在旧次数之上,不会被拿到.
+                    # 这里如果是数量减少的 pair . 会同时存在 -旧次数,pair 和 -新次数,pair.  因为新次数<旧次数. 所以会旧次数会在新次数之上.
                     heapq.heappush(
                         heap,
                         (-count, pair)

@@ -1,6 +1,6 @@
 # 模型实验历史
 
-最后更新：2026-12-09
+最后更新：2026-12-15
 
 ## 一、实验目标
 
@@ -240,7 +240,7 @@ val_batches = list(val_loader) 可以固定单次运行期间的验证样本，�
 
 2026-12-09 本地源码复核：`train.py` 的训练 Dataset 仍误用 `VAL_FIX_DATA_PATH`，将 `fixed_val_2048.npz` 交给按原始 `uint16` 读取的 `GPTDataset`。训练入口的验证仍从 `VAL_DATA_PATH` 随机采样并在单次运行内固定。独立的 `evaluate_compare.py` 使用 `np.load` 加载持久化验证数据。
 
-当前 Checkpoint 保存了模型和优化器状态，但未确认保存随机数生成器状态，因此无法保证严格的逐步可复现式断点续训。
+当前 `train_fn.py` 的 Checkpoint 保存了模型和优化器状态，未保存随机数生成器状态，因此无法保证逐步复现断点续训。
 
 ## 八、新实验记录模板
 
@@ -317,3 +317,32 @@ val_batches = list(val_loader) 可以固定单次运行期间的验证样本，�
 本次是非随机初步抽样，完整语料分布仍待评估。文档占比与 Token 占比需分别测量。Score 的精确定义待确认，当前暂缓按评分做激进过滤。
 
 中文对话 SFT 候选为 `opencsg/smoltalk-chinese`，尚未正式确定或下载。数据许可证及部署条件待核实。
+
+## 十一、第三阶段手写中文 Byte-level BPE 实验
+
+2026-12-15 归档。数据来源为 Chinese Cosmopedia 的五个分片。以下记录依据 [corpus_split.json](../artifacts/tokenizers/custom_4096/corpus_split.json)、[evaluation.json](../artifacts/tokenizers/custom_4096/evaluation.json) 和 [tokenizer.json](../artifacts/tokenizers/custom_4096/tokenizer.json)。
+
+### 抽样与实现
+
+`test/train_custom_tokenizer.py` 按排序后的文件顺序建立全局行号，用种子 42 无放回抽样，前 2000 个入训练集，后 200 个入验证集。已核对两组 ID 分别有 2000 和 200 个唯一值，交集为 0。内容级去重尚未验证。此划分用于 Tokenizer 实验，与前述每分片取前 2000 条的初步统计分开记录。中文 Base Model 的正式数据划分仍待建立。
+
+当前入口调用 Final 版本，最低频率为 2，`debug=False`。训练计时覆盖 `tokenizer.train`。脚本保存并重新加载 Tokenizer 后评估，验证计时包含编码、解码、还原检查与统计。
+
+| 指标 | 已归档结果 |
+|---|---:|
+| 目标 / 实际词表大小 | 4096 / 4096 |
+| 基础字节 / 合并规则 / 特殊 Token | 256 / 3833 / 7 |
+| 训练耗时 | 144.7123 秒 |
+| 验证字符数 / UTF-8 字节数 / Token 数 | 593345 / 1615753 / 433343 |
+| CPT（字符数 / Token 数） | 1.369227 |
+| BPT（字节数 / Token 数） | 3.728578 |
+| 字节级序列长度缩减 | 73.1801% |
+| 编解码评估耗时 | 4.6729 秒 |
+| 编解码吞吐量 | 92736 Token/s |
+| 200 篇验证文档 Round-trip | 通过 |
+
+### 证据范围与后续对照
+
+当前工作区的训练脚本含重载一致性、特殊 Token 和字节覆盖断言。`test/benchmark_bpe.py` 设计了 3000 篇合成文本、目标词表 1024 的 V2/V3 耗时及一致性对照。这些检查未见独立运行记录，尚无可归档的加速比或峰值内存数据。
+
+8192、16384 两档待实验。复用相同源文件与行号，固定预切分、最低频率和特殊标记，逐档核对实际词表、压缩指标、Round-trip、耗时与吞吐量，再结合 Embedding、LM Head 及序列长度成本选择正式词表。

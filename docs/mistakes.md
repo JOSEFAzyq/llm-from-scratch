@@ -1,6 +1,6 @@
 # 学习错题本
 
-最后更新：2026-12-09
+最后更新：2026-12-15
 
 本文件记录学习过程中出现的真实错误和知识理解障碍。
 
@@ -265,7 +265,7 @@ np.random.randint 的上界不包含在采样范围内。
 1. 使用持久化的固定验证样本。
 2. 使用独立的验证 RNG 和固定 Seed，并保持采样配置一致。
 
-仓库中已有固定验证集相关脚本和配置，需确认是否已经实际接入。
+最初检查时，仓库已有固定验证集脚本和配置，训练入口的接入情况当时待确认。
 
 后续状态（2026-12-09，本地静态核查）：问题仍存在。`train.py` 将 `config.VAL_FIX_DATA_PATH` 传给训练 `GPTDataset`，该路径指向 `fixed_val_2048.npz`。`prepare_fixed_val.py` 将 `X` 和 `Y` 保存为压缩 NPZ，而 `GPTDataset` 使用 `np.memmap(..., dtype=np.uint16)` 读取原始 Token 流，无法按 NPZ 结构读取样本。训练配置另有 `TRAIN_DATA_PATH` 指向 `train.bin`。实际验证 Dataset 仍从 `VAL_DATA_PATH` 指向的 `val.bin` 随机采样，仅在单次运行内由 `val_batches` 固定。`evaluate_compare.py` 独立使用 `np.load` 读取 NPZ。
 
@@ -299,7 +299,7 @@ Dataset 的 __getitem__ 忽略 index，直接随机采样 Token 窗口。
 
 原练习把相邻 Token 拼接为字符串后用作 `Counter` 的键。`("人工", "智能")` 和 `("人工智", "能")` 都会变成 `"人工智能"`，导致不同 Pair 的频次相加。
 
-已讲解直接用 tuple 作键。当前本地 `test/bpe.py` 已按 tuple 计数，实际计数输出待确认。此条归档时 `merge_pair` 尚待实现，后续实现与纠错见 M011。
+已讲解直接用 tuple 作键。`test/bpe.py` 已按 tuple 计数，早期练习的独立计数输出未归档。此条归档时 `merge_pair` 尚待实现，后续实现与纠错见 M011。
 
 ---
 
@@ -310,6 +310,23 @@ Dataset 的 __getitem__ 忽略 index，直接随机采样 Token 窗口。
 已修正为 `while i < len(tokens)`。在尝试匹配相邻 Pair 时，先判断 `i < len(tokens)-1`，再借助 `and` 短路求值保护 `tokens[i+1]`。当右侧没有相邻 Token 时，保留当前 Token。
 
 状态：学习者已修正，ChatGPT 静态 Code Review 已通过。源码已有边界用例断言，测试状态以实际运行结果为准。
+
+---
+
+## M012～M019：第三阶段 BPE 概念纠正
+
+以下误区已讲解并纠正。示例用于说明原理。
+
+| 编号 | 原先的理解 | 修正后的理解 |
+|---|---|---|
+| M012 | 每轮合并都让序列减半 | 每个实际发生的非重叠合并只减少一个位置。五个 Token 中仅合并一对时还剩四个。 |
+| M013 | 贪心 BPE 总能得到最短序列 | 局部优先级可能阻碍后续合并。若规则依次为 bc、ab、cd，输入 abcd 会先变成 a、bc、d，而词表也允许 ab、cd 两段。 |
+| M014 | 一个 Token 恒等于一个字符或一个字节 | 字节级 Token 能包含一个或多个字节，边界也可能落在 UTF-8 字符内部。 |
+| M015 | Byte-level BPE 保证词表更小 | 256 个基础字节提供覆盖能力，最终规模还取决于目标大小、学到的合并和特殊 Token。 |
+| M016 | 堆数组已全局排好序 | 小顶堆只保证父节点不大于子节点，兄弟之间没有固定次序。 |
+| M017 | Heapify 就是 Heap Sort | Heapify 建立堆性质，堆排序还需反复取出堆顶并恢复堆性质。 |
+| M018 | 压入新频率就能直接使用堆顶 | 某 Pair 频率从 10 降至 3 时，旧项 −10 可能先于有效的 −8 弹出。必须核对当前频率并丢弃过期项。 |
+| M019 | Vocab 和 Merge Rules 可以混用 | V2 起，Vocab 用 ID 查 bytes，Merge Rules 用两个相邻 ID 查新 ID。解码依赖前者，编码选规则依赖后者。 |
 
 ---
 

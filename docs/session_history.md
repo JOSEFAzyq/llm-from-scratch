@@ -284,9 +284,11 @@ https://github.com/JOSEFAzyq/llm-from-scratch
 
 ## Session 03
 
-下一会话名称：03｜Tokenizer 底层原理：BPE、Byte-level BPE 与中文词表设计
+会话名称：03｜Tokenizer 底层原理：BPE、Byte-level BPE 与中文词表设计
 
-状态：待开始。按以下断点继续：
+归档日期：2026-12-15。第三阶段 Tokenizer 核心算法学习已结束。
+
+### 一、开始时承接的任务（历史）
 
 1. 确认 Pair 频率统计使用 tuple 作为键，并检查实际计数输出。
 2. 运行 `merge_pair` 边界测试并记录实际结果。
@@ -294,3 +296,16 @@ https://github.com/JOSEFAzyq/llm-from-scratch
 4. 维护 Vocabulary 和有序 Merge Rules。
 5. 实现 Encode 与 Decode。
 6. 进入 Byte-level BPE。
+
+### 二、结束时的实现与验证
+
+- 字符级 `test/bpe.py` 已实现 tuple 计数、非重叠合并、训练、规则重放和编解码。早期 `test/byte_bpe.py` 用于学习 UTF-8 和预切分，训练循环存在重复重建原始字节序列的限制。
+- `test/byte_bpe_v2.py` 使用整数 ID、频率加权和 Rank-based Encode。`test/byte_bpe_v3.py` 增加 Pair 倒排索引、增量更新、Heapify 与 Lazy Deletion。已学习复杂度与贪心算法的局限。
+- `test/byte_bpe_final.py` 加入特殊 Token、保存与加载。`test/train_custom_tokenizer.py` 提供真实语料训练和评估入口。以上按本地工作区静态核查，未据此推断各版本测试通过。
+- [4096 实验](experiment_history.md)记录了 2000 篇训练、200 篇验证、种子 42，验证集 Round-trip 通过，字节级序列长度缩减 73.1801%。两组行号无交集，内容级去重待验证。V2/V3 Benchmark 和峰值内存暂无归档结果。
+
+### 三、下一会话从词表选择开始
+
+先读取 `artifacts/tokenizers/custom_4096/` 下三份 JSON，按同一划分比较 4096、8192、16384，结合压缩率和模型成本选词表。停止新增 BPE 优化版本。核心数学、架构和算法深入讲解，普通工程代码可一次提供完整实现。
+
+正式接入前需注意，`scripts/prepare_data.py` 仍面向 TinyStories，预处理、`train.py` 和 `generate.py` 仍使用 AutoTokenizer。训练 Dataset 仍误接 `VAL_FIX_DATA_PATH`，压缩 NPZ 与原始 uint16 memmap 不兼容。后续按[学习路线](learning_roadmap.md#十三当前优先路线)完成数据隔离、生成中文二进制数据、修复路径并统一加载方式，再从随机权重开始中文预训练。
