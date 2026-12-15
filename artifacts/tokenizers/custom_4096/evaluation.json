@@ -1,0 +1,16 @@
+{
+  "documents": 200,
+  "vocab_size": 4096,
+  "total_chars": 593345,
+  "total_bytes": 1615753,
+  "total_tokens": 433343,
+  "chars_per_token": 1.369227148009775,
+  "bytes_per_token": 3.728577593269073,
+  "byte_sequence_reduction": 0.7318012097146036,
+  "encode_decode_seconds": 4.672860600054264,
+  "tokens_per_second": 92736.12827118527,
+  "roundtrip_passed": true,
+  "train_seconds": 144.71228859992698,
+  "target_vocab_size": 4096,
+  "train_docs": 2000
+}
